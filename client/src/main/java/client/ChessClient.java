@@ -23,6 +23,7 @@ public class ChessClient implements ServerMessageObserver {
     @Override
     public void notify(ServerMessage message) {
         // React to incoming messages
+        System.out.println("Pinged from Server!!");
     }
 
     public ChessClient(String serverUrl){

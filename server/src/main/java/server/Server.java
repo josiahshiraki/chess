@@ -79,6 +79,7 @@ public class Server {
         var userHandler = new UserHandler(userService);
         var clearHandler = new ClearHandler(clearService);
         var gameHandler = new GameHandler(gameService);
+        var webSocketHandler = new WebSocketHandler();
 
 
         //endpoints
@@ -89,6 +90,14 @@ public class Server {
         javalin.get("/game", ctx -> gameHandler.listGames(ctx));
         javalin.post("/game", ctx -> gameHandler.createGame(ctx));
         javalin.put("/game", ctx -> gameHandler.joinGame(ctx));
+
+        //only establish ws Conn when joining or observing game
+        javalin.ws("/ws", ws -> {
+            ws.onConnect(webSocketHandler::onConnect);
+            ws.onMessage(webSocketHandler::onMessage);
+            ws.onClose(webSocketHandler::onClose);
+            ws.onError(webSocketHandler::onError);
+        });
     }
 
     public int run(int desiredPort) {
