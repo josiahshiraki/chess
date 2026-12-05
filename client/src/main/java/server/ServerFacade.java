@@ -3,8 +3,14 @@ package server;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import exception.ResponseException;
+import jakarta.websocket.DeploymentException;
+import jakarta.websocket.WebSocketContainer;
 import model.*;
+import org.glassfish.grizzly.http.server.Response;
+import websocket.ServerMessageObserver;
+import websocket.WebSocketCommunicator;
 
+import java.io.IOException;
 import java.net.*;
 import java.net.http.*;
 import java.net.http.HttpRequest.BodyPublisher;
@@ -14,10 +20,25 @@ import java.net.http.HttpResponse.BodyHandlers;
 public class ServerFacade {
     private final HttpClient client = HttpClient.newHttpClient();
     private final String serverUrl;
+    private WebSocketCommunicator communicator;
+    private ServerMessageObserver observer;
 
-    public ServerFacade(String url){
+    public ServerFacade(String url, ServerMessageObserver observer){
         serverUrl = url;
+        this.observer = observer;
     }
+
+    public void connectWebSocket() throws ResponseException {
+        try {
+            if (communicator == null) {
+                communicator = new WebSocketCommunicator(serverUrl, observer);
+            }
+        }catch(DeploymentException | IOException | URISyntaxException e){
+            throw new ResponseException(e.getMessage(), 500);
+        }
+    }
+
+
 
     public void clear() throws ResponseException {
         var request = buildRequest("DELETE", "/db", null, null);

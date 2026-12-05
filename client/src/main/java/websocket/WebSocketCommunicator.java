@@ -1,6 +1,9 @@
 package websocket;
 
 import com.google.gson.Gson;
+import websocket.messages.ErrorMessage;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 import websocket.commands.UserGameCommand;
 
@@ -12,7 +15,7 @@ import java.io.IOException;
 public class WebSocketCommunicator extends Endpoint{
 
     private final ServerMessageObserver observer;
-    private Session session;
+    private final Session session;
 
     public WebSocketCommunicator(String url, ServerMessageObserver observer)
             throws DeploymentException, IOException, URISyntaxException {
@@ -34,8 +37,11 @@ public class WebSocketCommunicator extends Endpoint{
 
         session.addMessageHandler(String.class, message -> {
                 ServerMessage response = new Gson().fromJson(message, ServerMessage.class);
-                System.out.println("Received: " + response.getServerMessageType());
-                //activate given lamda function
+                switch(response.getServerMessageType()){
+                    case ServerMessage.ServerMessageType.NOTIFICATION -> response = new Gson().fromJson(message, NotificationMessage.class);
+                    case ServerMessage.ServerMessageType.ERROR -> response = new Gson().fromJson(message, ErrorMessage.class);
+                    case ServerMessage.ServerMessageType.LOAD_GAME -> response = new Gson().fromJson(message, LoadGameMessage.class);
+                }
                 observer.notify(response);
         });
     }

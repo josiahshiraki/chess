@@ -20,7 +20,7 @@ public class WebSocketHandler {
                 ctx.message(), UserGameCommand.class
         );
 
-        NotificationMessage notification = new NotificationMessage("HI CHAT!");
+        NotificationMessage notification = new NotificationMessage("Potatoes taste better fried");
 
         System.out.println("Command: " + command.getCommandType());
         System.out.println("Auth Token: " + command.getAuthToken());

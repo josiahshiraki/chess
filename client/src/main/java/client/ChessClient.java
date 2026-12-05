@@ -7,7 +7,8 @@ import model.*;
 import server.ServerFacade;
 import ui.RenderBoard;
 import websocket.ServerMessageObserver;
-import websocket.messages.ServerMessage;
+import websocket.messages.*;
+import websocket.commands.UserGameCommand;
 
 import java.util.Arrays;
 
@@ -19,15 +20,27 @@ public class ChessClient implements ServerMessageObserver {
     private final ServerFacade server;
     private State state = State.SIGNED_OUT;
     private String authToken;
+    private ChessGame game;
+
+    public ChessClient(String serverUrl){
+        server = new ServerFacade(serverUrl, this);
+    }
 
     @Override
     public void notify(ServerMessage message) {
         // React to incoming messages
-        System.out.println("Pinged from Server!!");
-    }
-
-    public ChessClient(String serverUrl){
-        server = new ServerFacade(serverUrl);
+        switch(message.getServerMessageType()){
+            case NOTIFICATION :
+                System.out.println(((NotificationMessage) message).getMessage());
+                break;
+            case ERROR:
+                System.out.println(((ErrorMessage) message).getError());
+                break;
+            case LOAD_GAME:
+                System.out.println("Game Received!");
+                this.game = ((LoadGameMessage) message).getGame();
+                break;
+        }
     }
 
     public State getState(){
