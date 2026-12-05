@@ -6,6 +6,8 @@ import exception.ResponseException;
 import model.*;
 import server.ServerFacade;
 import ui.RenderBoard;
+import websocket.ServerMessageObserver;
+import websocket.messages.ServerMessage;
 
 import java.util.Arrays;
 
@@ -13,10 +15,15 @@ import static chess.ChessGame.TeamColor.BLACK;
 import static chess.ChessGame.TeamColor.WHITE;
 import static client.State.*;
 
-public class ChessClient {
+public class ChessClient implements ServerMessageObserver {
     private final ServerFacade server;
     private State state = State.SIGNED_OUT;
     private String authToken;
+
+    @Override
+    public void notify(ServerMessage message) {
+        // React to incoming messages
+    }
 
     public ChessClient(String serverUrl){
         server = new ServerFacade(serverUrl);
@@ -160,7 +167,7 @@ public class ChessClient {
             state = INGAME;
             ChessBoard joined = new ChessBoard();
             joined.resetBoard();
-            ChessGame.TeamColor perspective;
+            ChessGame.TeamColor perspective; //67
 
             if(params[1].equalsIgnoreCase("WHITE")){
                 perspective = WHITE;
