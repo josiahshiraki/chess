@@ -1,31 +1,55 @@
 package websocket;
 
+import com.google.gson.Gson;
 import websocket.messages.ServerMessage;
+import websocket.commands.UserGameCommand;
 
 import jakarta.websocket.*;
 import java.net.URI;
+import java.net.URISyntaxException;
+import java.io.IOException;
 
 public class WebSocketCommunicator extends Endpoint{
 
     private final ServerMessageObserver observer;
     private Session session;
 
-    public WebSocketCommunicator(ServerMessageObserver observer){
-        this.observer = observer;
-    }
+    public WebSocketCommunicator(String url, ServerMessageObserver observer)
+            throws DeploymentException, IOException, URISyntaxException {
 
-    public void connect(String serverUrl) throws Exception{
-        URI uri = new URI(serverUrl);
+        //socketURI:  http://localhost:8080 -> ws://localhost:8080/ws
+        this.observer = observer;
+        url = url.replace("http", "ws");
+        URI socketURI = new URI(url + "/ws");
         WebSocketContainer container = ContainerProvider.getWebSocketContainer();
-        this.session = container.connectToServer(this, uri);
+
+        this.session = container.connectToServer(this, socketURI);
     }
 
     @Override
     public void onOpen(Session session, EndpointConfig config){
+        //opens and displays message received from server
         System.out.println("Connected to WebSocket server!");
-        session.addMessageHandler((MessageHandler.Whole<String>) message ->
-        {
-            System.out.println("Server says: " + message);
+
+
+        session.addMessageHandler(String.class, message -> {
+                ServerMessage response = new Gson().fromJson(message, ServerMessage.class);
+                System.out.println("Received: " + response.getServerMessageType());
+                //activate given lamda function
+                observer.notify(response);
         });
+    }
+
+
+    public void send(UserGameCommand command) throws IOException {
+        //converts to json <String> sends text via JSON
+        String json = new Gson().toJson(command);
+        session.getBasicRemote().sendText(json);
+    }
+
+    public void close() throws IOException{
+        if(session != null && session.isOpen()){
+            session.close();
+        }
     }
 }
