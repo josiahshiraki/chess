@@ -20,6 +20,8 @@ import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 
+import static websocket.commands.UserGameCommand.CommandType.LEAVE;
+
 public class ServerFacade {
     private final HttpClient client = HttpClient.newHttpClient();
     private final String serverUrl;
@@ -57,6 +59,15 @@ public class ServerFacade {
             communicator.send(command);
         }catch(IOException e){
             throw new ResponseException(e.getMessage(),500);
+        }
+    }
+
+    public void leaveGame(String authToken, int currentGameID) throws ResponseException{
+        UserGameCommand command = new UserGameCommand(LEAVE, authToken, currentGameID);
+        try{
+            communicator.send(command);
+        }catch(IOException e){
+            throw new ResponseException(e.getMessage(), 500);
         }
     }
 

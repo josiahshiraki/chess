@@ -21,6 +21,7 @@ import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
+import java.time.Duration;
 import java.util.Objects;
 
 public class WebSocketHandler {
@@ -35,9 +36,11 @@ public class WebSocketHandler {
     }
     public void onConnect(WsConnectContext ctx){
         // sends message when web socket Conn success
+        ctx.session.setIdleTimeout(Duration.ofMinutes(60));
         System.out.println("WebSocket connected!");
     }
 
+    //method to decide, based on what the COMMAND_TYPE field is
     public void onMessage(WsMessageContext ctx){
         // opens and displays message from client
 
@@ -52,6 +55,7 @@ public class WebSocketHandler {
                 makeMove(ctx, new Gson().fromJson(ctx.message(), MakeMoveCommand.class));
                 break;
             case LEAVE:
+                leaveGame(ctx, new Gson().fromJson(ctx.message(), UserGameCommand.class));
                 break;
             case RESIGN:
                 break;
@@ -63,6 +67,8 @@ public class WebSocketHandler {
         try {
             AuthData authData = authDao.getAuth(command.getAuthToken());
             GameData gameData = gameDao.getGame(command.getGameID());
+
+            //checking creds authToken and gameData
             if (authData == null){
                 ErrorMessage error = new ErrorMessage("Error: Unauthorized");
                 String json = new Gson().toJson(error);
@@ -71,10 +77,15 @@ public class WebSocketHandler {
                 ErrorMessage error = new ErrorMessage("Error: Game not Found");
                 String json = new Gson().toJson(error);
                 ctx.send(json);
+
+
             }else{
+
                 ChessGame game = gameData.game();
                 ChessGame.TeamColor turn = game.getTeamTurn();
                 ChessGame.TeamColor userColor;
+
+                //check the userColor
                 if(Objects.equals(gameData.whiteUsername(), authData.username())){
                     userColor = ChessGame.TeamColor.WHITE;
                 }else if(Objects.equals(gameData.blackUsername(), authData.username())) {
@@ -85,13 +96,15 @@ public class WebSocketHandler {
                     ctx.send(json);
                     return;
                 }
+
+                //check if it's your turn to move
                 if(turn == userColor) {
                     ChessMove move = command.getMove();
                     try {
                         //convert back to chess notation
                         NotificationMessage notice = new NotificationMessage(authData.username() +" moved somewhere ");
-                        connectionManager.broadcast(command.getGameID(), notice, ctx.session);
 
+                        //check if the game is over
                         if(!game.isGameOver()) {
                             game.makeMove(move);
                         }else{
@@ -101,9 +114,11 @@ public class WebSocketHandler {
                             return;
                         }
 
-                        turn = game.getTeamTurn(); //opp color
+                        //after move is done, get the opp color and username
+                        turn = game.getTeamTurn();
                         String oppUserName = (turn == ChessGame.TeamColor.BLACK) ? gameData.blackUsername() : gameData.whiteUsername();
 
+                        //check game win conditions
                         NotificationMessage checkOrStale = null;
                         if(game.isInCheckmate(turn)){
                             checkOrStale = new NotificationMessage(authData.username() +" HAS CHECKMATED " + oppUserName);
@@ -114,21 +129,23 @@ public class WebSocketHandler {
                         }else if(game.isInCheck(turn)) {
                             checkOrStale = new NotificationMessage(oppUserName + " IS IN CHECK! BETTER MOVE YOUR KINGS AHH!");
                         }
-                        System.out.println("MOVE SUCCESS!");
+
+
                         GameData newGameData = new GameData(gameData.gameID(),
                                 gameData.whiteUsername(), gameData.blackUsername(),
                                 gameData.gameName(),
                                 game
                         );
+                        //update sql db
                         gameDao.updateGame(newGameData);
-                        System.out.println("DATABASE UPDATE SUCCESS!");
+
+                        //broadcast message
+                        connectionManager.broadcast(command.getGameID(), notice, ctx.session);
                         LoadGameMessage loadGameMessage = new LoadGameMessage(game);
                         connectionManager.broadcast(gameData.gameID(),loadGameMessage,null);
                         if(checkOrStale != null){
                             connectionManager.broadcast(command.getGameID(), checkOrStale, null);
                         }
-
-
                     }catch(InvalidMoveException e){
                         ErrorMessage error = new ErrorMessage("Error: Invalid move");
                         String json = new Gson().toJson(error);
@@ -149,6 +166,45 @@ public class WebSocketHandler {
         }
     }
 
+    private void leaveGame(WsMessageContext ctx, UserGameCommand command) {
+        try {
+            AuthData authData = authDao.getAuth(command.getAuthToken());
+            GameData gameData = gameDao.getGame(command.getGameID());
+            if (authData == null){
+                ErrorMessage error = new ErrorMessage("Error: Unauthorized");
+                String json = new Gson().toJson(error);
+                ctx.send(json);
+            }else if(gameData == null){
+                ErrorMessage error = new ErrorMessage("Error: Game not Found");
+                String json = new Gson().toJson(error);
+                ctx.send(json);
+            }else{ //SUCCESS
+
+                //removal from game
+                gameDao.leaveGame(gameData.gameID(), authData.username());
+                connectionManager.remove(command.getGameID(),ctx.session);
+
+                //for broadcast message
+                String role;
+                if(Objects.equals(gameData.whiteUsername(), authData.username())){
+                    role = "white";
+                }else if(Objects.equals(gameData.blackUsername(), authData.username())) {
+                    role = "black";
+                }else{
+                    role = "observer";
+                }
+                String message = authData.username() +" ("+role+") "+ "has left the game.";
+                NotificationMessage notice = new NotificationMessage(message);
+                connectionManager.broadcast(gameData.gameID(), notice, ctx.session);
+            }
+
+        } catch (DataAccessException e) {
+            ErrorMessage error = new ErrorMessage("Error: Database Failure");
+            String json = new Gson().toJson(error);
+            ctx.send(json);
+        }
+    }
+
     private void connect(WsMessageContext ctx, UserGameCommand command){
         try {
             AuthData authData = authDao.getAuth(command.getAuthToken());
@@ -161,8 +217,9 @@ public class WebSocketHandler {
                 ErrorMessage error = new ErrorMessage("Error: Game not Found");
                 String json = new Gson().toJson(error);
                 ctx.send(json);
-            }else{
-                System.out.println("successfully connected!");
+
+
+            }else{ //SUCCESS
                 ChessGame game = gameData.game();
                 String json = new Gson().toJson(new LoadGameMessage(game));
                 connectionManager.add(command.getGameID(), authData.username(),ctx.session);
@@ -175,7 +232,7 @@ public class WebSocketHandler {
                 }else{
                     role = "an observer.";
                 }
-                NotificationMessage notice = new NotificationMessage(authData.username() + " joins game " + command.getGameID() + " as " + role);
+                NotificationMessage notice = new NotificationMessage(authData.username() + " joins as " + role);
                 connectionManager.broadcast(command.getGameID(), notice, ctx.session);
             }
         }catch(DataAccessException e){

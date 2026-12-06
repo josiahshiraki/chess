@@ -54,4 +54,10 @@ public class MemoryGameDAO implements GameDAO{
     public void updateGame(GameData gameData) {
         return;
     }
+
+    @Override
+    public void leaveGame(int gameID, String username){
+        return;
+    }
+
 }

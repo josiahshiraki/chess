@@ -33,6 +33,7 @@ public class ChessClient implements ServerMessageObserver {
 
     @Override
     public void notify(ServerMessage message) {
+        //this function constantly listens for server messages
         // React to incoming messages
         switch(message.getServerMessageType()){
             case NOTIFICATION :
@@ -41,7 +42,7 @@ public class ChessClient implements ServerMessageObserver {
             case ERROR:
                 System.out.println(((ErrorMessage) message).getError());
                 break;
-            case LOAD_GAME:
+            case LOAD_GAME: //when load_game transmission received, render board
                 System.out.println("Game Received!");
                 this.game = ((LoadGameMessage) message).getGame();
                 RenderBoard board = new RenderBoard(this.game.getBoard());
@@ -61,6 +62,7 @@ public class ChessClient implements ServerMessageObserver {
             String[] tokens = userIn.split(" ");
             String execute = tokens[0].toLowerCase();
             String[] params = Arrays.copyOfRange(tokens, 1, tokens.length);
+            //determines which method to execute
             return switch (execute) {
                 case "register" -> register(params);
                 case "login" -> login(params);
@@ -70,6 +72,7 @@ public class ChessClient implements ServerMessageObserver {
                 case "join" -> join(params);
                 case "observe" -> observe(params);
                 case "logout" -> logout();
+                case "leave" -> leave();
                 case "move" -> makeMove(params);
                 default -> printHelp();
             };
@@ -121,9 +124,17 @@ public class ChessClient implements ServerMessageObserver {
         return "Logout successful バイバイ！";
     }
 
+    private String leave() throws ResponseException{
+        assertInGame();
+        state = SIGNED_IN;
+        server.leaveGame(authToken, currentGameID);
+        return "left game";
+    }
+
     private String makeMove(String [] params) throws ResponseException{
         assertInGame();
         if(params.length == 2){
+            //creates the chess position obj
             ChessPosition start = parsePosition(params[0]);
             ChessPosition end = parsePosition(params[1]);
             server.makeMove(authToken, currentGameID, new ChessMove(start,end, null));
@@ -259,6 +270,7 @@ public class ChessClient implements ServerMessageObserver {
         }else if(state == INGAME){
             return """
                     move <start> <end> - make a move
+                    leave - leave current game
                     """;
 
         } else {

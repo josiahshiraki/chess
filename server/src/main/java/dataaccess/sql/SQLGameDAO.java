@@ -96,6 +96,35 @@ public class SQLGameDAO implements GameDAO {
     }
 
     @Override
+    public void leaveGame(int gameID, String username) throws DataAccessException {
+        String sql = """
+            UPDATE games
+            SET whiteUsername = CASE
+                    WHEN whiteUsername = ? THEN NULL
+                    ELSE whiteUsername
+                END,
+                blackUsername = CASE
+                    WHEN blackUsername = ? THEN NULL
+                    ELSE blackUsername
+                END
+            WHERE gameID = ?
+            """;
+
+        try (var conn = DatabaseManager.getConnection();
+             var statement = conn.prepareStatement(sql)){
+
+            statement.setString(1, username);
+            statement.setString(2, username);
+            statement.setInt(3, gameID);
+
+            statement.executeUpdate();
+
+        } catch (SQLException e){
+            throw new DataAccessException(e.getMessage());
+        }
+    }
+
+    @Override
     public GameData getGame(int gameId) throws DataAccessException {
         String statement = """
                 SELECT gameID, whiteUsername, blackUsername, gameName, game

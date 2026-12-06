@@ -32,15 +32,16 @@ public class WebSocketCommunicator extends Endpoint{
     @Override
     public void onOpen(Session session, EndpointConfig config){
         //opens and displays message received from server
+        session.setMaxIdleTimeout(3600000);
         System.out.println("Connected to WebSocket server!");
 
 
         session.addMessageHandler(String.class, message -> {
                 ServerMessage response = new Gson().fromJson(message, ServerMessage.class);
                 switch(response.getServerMessageType()){
-                    case ServerMessage.ServerMessageType.NOTIFICATION -> response = new Gson().fromJson(message, NotificationMessage.class);
-                    case ServerMessage.ServerMessageType.ERROR -> response = new Gson().fromJson(message, ErrorMessage.class);
-                    case ServerMessage.ServerMessageType.LOAD_GAME -> response = new Gson().fromJson(message, LoadGameMessage.class);
+                    case ServerMessage.ServerMessageType.NOTIFICATION -> response = new Gson().fromJson(message, NotificationMessage.class); //prints error
+                    case ServerMessage.ServerMessageType.ERROR -> response = new Gson().fromJson(message, ErrorMessage.class); //prints notification
+                    case ServerMessage.ServerMessageType.LOAD_GAME -> response = new Gson().fromJson(message, LoadGameMessage.class); //redraws the board
                 }
                 observer.notify(response);
         });
@@ -48,7 +49,7 @@ public class WebSocketCommunicator extends Endpoint{
 
 
     public void send(UserGameCommand command) throws IOException {
-        //converts to json <String> sends text via JSON
+        //converts to json <String> sends text via JSON through ws
         String json = new Gson().toJson(command);
         session.getBasicRemote().sendText(json);
     }

@@ -84,17 +84,17 @@ public class Server {
 
         //endpoints
         javalin.delete("/db", clearHandler::clear);
-        javalin.post("/user", ctx -> userHandler.register(ctx));
-        javalin.post("/session", ctx -> userHandler.login(ctx));
-        javalin.delete("/session", ctx -> userHandler.logout(ctx));
-        javalin.get("/game", ctx -> gameHandler.listGames(ctx));
-        javalin.post("/game", ctx -> gameHandler.createGame(ctx));
-        javalin.put("/game", ctx -> gameHandler.joinGame(ctx));
+        javalin.post("/user", userHandler::register);
+        javalin.post("/session", userHandler::login);
+        javalin.delete("/session", userHandler::logout);
+        javalin.get("/game", gameHandler::listGames);
+        javalin.post("/game", gameHandler::createGame);
+        javalin.put("/game", gameHandler::joinGame);
 
         //only establish ws Conn when joining or observing game
         javalin.ws("/ws", ws -> {
             ws.onConnect(webSocketHandler::onConnect);
-            ws.onMessage(webSocketHandler::onMessage);
+            ws.onMessage(webSocketHandler::onMessage); //when we send through ws
             ws.onClose(webSocketHandler::onClose);
             ws.onError(webSocketHandler::onError);
         });

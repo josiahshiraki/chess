@@ -1,13 +1,13 @@
 package websocket.messages;
 
 public class ErrorMessage extends ServerMessage{
-    private final String error;
+    private final String errorMessage;
     public ErrorMessage(String error) {
         super(ServerMessage.ServerMessageType.ERROR);
-        this.error = error;
+        this.errorMessage = error;
     }
 
     public String getError(){
-        return this.error;
+        return this.errorMessage;
     }
 }

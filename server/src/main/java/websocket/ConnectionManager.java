@@ -26,17 +26,27 @@ public class ConnectionManager {
         }
     }
 
+    //server message could be the parent OR child class
     public void broadcast(int gameID, ServerMessage message, Session excludeSession){
+        //Server to client via websocket
+
+        //gets all connections for given ID
         Map<Session, Connection> innerMap = connections.get(gameID);
+
+        //if you cannot find, go back
         if(innerMap == null){
             return;
         }
+
+        //convert to a json obj
         String json = new Gson().toJson(message);
 
+        //notify all participants, except exclusion, of message
         for (Connection connection : innerMap.values()) {
             if(connection.getSession() != excludeSession){
                 if(connection.getSession().isOpen()){
                     try{
+                        //sent to be picked up by the WebSocketCommunicator
                         connection.getSession().getRemote().sendString(json);
                     }catch(IOException e){
                         continue;
