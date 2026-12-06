@@ -79,7 +79,7 @@ public class Server {
         var userHandler = new UserHandler(userService);
         var clearHandler = new ClearHandler(clearService);
         var gameHandler = new GameHandler(gameService);
-        var webSocketHandler = new WebSocketHandler();
+        var webSocketHandler = new WebSocketHandler(authDAO, gameDAO);
 
 
         //endpoints

@@ -178,16 +178,18 @@ public class ChessClient implements ServerMessageObserver {
             checkColor(params[1]);
             int gameID = findGame(params);
             server.joinGame(authToken, new JoinGameData(params[1].toUpperCase(), gameID));
-            state = INGAME;
-            ChessBoard joined = new ChessBoard();
-            joined.resetBoard();
-            ChessGame.TeamColor perspective; //67
 
+            server.connectToGame(authToken, gameID);
+            state = INGAME;
+
+            ChessBoard joined = new ChessBoard();
+            ChessGame.TeamColor perspective; //67
             if(params[1].equalsIgnoreCase("WHITE")){
                 perspective = WHITE;
             }else{
                 perspective = BLACK;
             }
+
             String board = new RenderBoard(joined).drawBoard(perspective);
             return board+"\nSuccessfully joined game!";
         }
@@ -199,11 +201,13 @@ public class ChessClient implements ServerMessageObserver {
         assertSignedIn();
         if(params.length == 1){
             try{
-                int gameNum = findGame(params);
-                //server.joinGame(authToken, new JoinGameData(null, gameNum));
+                int gameID = findGame(params);
+                server.connectToGame(authToken, gameID);
                 state = State.INGAME;
                 ChessBoard observe = new ChessBoard();
                 observe.resetBoard();
+
+
                 return new RenderBoard(observe).drawBoard(WHITE);
             }catch(ArrayIndexOutOfBoundsException e){
                 throw new ResponseException("Game could not be found", 400);

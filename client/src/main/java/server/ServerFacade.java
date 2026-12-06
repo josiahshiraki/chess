@@ -9,6 +9,7 @@ import model.*;
 import org.glassfish.grizzly.http.server.Response;
 import websocket.ServerMessageObserver;
 import websocket.WebSocketCommunicator;
+import websocket.commands.UserGameCommand;
 
 import java.io.IOException;
 import java.net.*;
@@ -38,7 +39,15 @@ public class ServerFacade {
         }
     }
 
-
+    public void connectToGame(String authToken, int gameID) throws ResponseException {
+        connectWebSocket();
+        UserGameCommand command = new UserGameCommand(UserGameCommand.CommandType.CONNECT, authToken, gameID);
+        try {
+            communicator.send(command);
+        }catch(IOException e){
+            throw new ResponseException(e.getMessage(),500);
+        }
+    }
 
     public void clear() throws ResponseException {
         var request = buildRequest("DELETE", "/db", null, null);
