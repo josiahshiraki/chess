@@ -95,19 +95,18 @@ public class WebSocketHandler {
                                 gameData.gameName(),
                                 game
                                 );
+                        gameDao.updateGame(newGameData);
+                        System.out.println("DATABASE UPDATE SUCCESS!");
+                        LoadGameMessage loadGameMessage = new LoadGameMessage(game);
+                        connectionManager.broadcast(gameData.gameID(),loadGameMessage,null);
 
 
                     }catch(InvalidMoveException e){
                         ErrorMessage error = new ErrorMessage("Error: Invalid move");
                         String json = new Gson().toJson(error);
                         ctx.send(json);
+                        return;
                     }
-
-                    ///    int gameID,
-                    ///     String whiteUsername,
-                    ///     String blackUsername,
-                    ///     String gameName,
-                    ///     ChessGame game
                 }else{
                     ErrorMessage error = new ErrorMessage("Error not your turn");
                     String json = new Gson().toJson(error);
