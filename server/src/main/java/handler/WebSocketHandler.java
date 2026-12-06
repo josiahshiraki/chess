@@ -88,17 +88,45 @@ public class WebSocketHandler {
                 if(turn == userColor) {
                     ChessMove move = command.getMove();
                     try {
-                        game.makeMove(move);
+                        //convert back to chess notation
+                        NotificationMessage notice = new NotificationMessage(authData.username() +" moved somewhere ");
+                        connectionManager.broadcast(command.getGameID(), notice, ctx.session);
+
+                        if(!game.isGameOver()) {
+                            game.makeMove(move);
+                        }else{
+                            ErrorMessage error = new ErrorMessage("Error: game is over");
+                            String json = new Gson().toJson(error);
+                            ctx.send(json);
+                            return;
+                        }
+
+                        turn = game.getTeamTurn(); //opp color
+                        String oppUserName = (turn == ChessGame.TeamColor.BLACK) ? gameData.blackUsername() : gameData.whiteUsername();
+
+                        NotificationMessage checkOrStale = null;
+                        if(game.isInCheckmate(turn)){
+                            checkOrStale = new NotificationMessage(authData.username() +" HAS CHECKMATED " + oppUserName);
+                            game.setGameOver(true);
+                        }else if(game.isInStalemate(turn)){
+                            checkOrStale = new NotificationMessage("STALEMATE: YALL BOTH SUCK xD");
+                            game.setGameOver(true);
+                        }else if(game.isInCheck(turn)) {
+                            checkOrStale = new NotificationMessage(oppUserName + " IS IN CHECK! BETTER MOVE YOUR KINGS AHH!");
+                        }
                         System.out.println("MOVE SUCCESS!");
                         GameData newGameData = new GameData(gameData.gameID(),
                                 gameData.whiteUsername(), gameData.blackUsername(),
                                 gameData.gameName(),
                                 game
-                                );
+                        );
                         gameDao.updateGame(newGameData);
                         System.out.println("DATABASE UPDATE SUCCESS!");
                         LoadGameMessage loadGameMessage = new LoadGameMessage(game);
                         connectionManager.broadcast(gameData.gameID(),loadGameMessage,null);
+                        if(checkOrStale != null){
+                            connectionManager.broadcast(command.getGameID(), checkOrStale, null);
+                        }
 
 
                     }catch(InvalidMoveException e){

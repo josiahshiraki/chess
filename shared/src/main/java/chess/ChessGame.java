@@ -14,6 +14,7 @@ public class ChessGame {
 
     private TeamColor teamTurn;
     private ChessBoard board;
+    private boolean gameOver;
 
 
     @Override
@@ -33,6 +34,15 @@ public class ChessGame {
         this.teamTurn = TeamColor.WHITE;
         this.board = new ChessBoard();
         this.board.resetBoard();
+        this.gameOver = false;
+    }
+
+    public boolean isGameOver(){
+        return this.gameOver;
+    }
+
+    public void setGameOver(boolean owaru){
+        this.gameOver = owaru;
     }
 
     /**
