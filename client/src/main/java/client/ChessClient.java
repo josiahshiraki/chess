@@ -21,6 +21,7 @@ public class ChessClient implements ServerMessageObserver {
     private State state = State.SIGNED_OUT;
     private String authToken;
     private ChessGame game;
+    ChessGame.TeamColor perspective;
 
     public ChessClient(String serverUrl){
         server = new ServerFacade(serverUrl, this);
@@ -39,7 +40,8 @@ public class ChessClient implements ServerMessageObserver {
             case LOAD_GAME:
                 System.out.println("Game Received!");
                 this.game = ((LoadGameMessage) message).getGame();
-                break;
+                RenderBoard board = new RenderBoard(this.game.getBoard());
+                System.out.println(board.drawBoard(perspective));
         }
     }
 
@@ -179,19 +181,15 @@ public class ChessClient implements ServerMessageObserver {
             int gameID = findGame(params);
             server.joinGame(authToken, new JoinGameData(params[1].toUpperCase(), gameID));
 
-            server.connectToGame(authToken, gameID);
-            state = INGAME;
-
-            ChessBoard joined = new ChessBoard();
-            ChessGame.TeamColor perspective; //67
+             //67
             if(params[1].equalsIgnoreCase("WHITE")){
                 perspective = WHITE;
             }else{
                 perspective = BLACK;
             }
-
-            String board = new RenderBoard(joined).drawBoard(perspective);
-            return board+"\nSuccessfully joined game!";
+            server.connectToGame(authToken, gameID);
+            state = INGAME;
+            return "Successfully joined game!";
         }
         throw new ResponseException("Expected two inputs <ID> [WHITE|BLACK]", 400);
     }
@@ -202,13 +200,10 @@ public class ChessClient implements ServerMessageObserver {
         if(params.length == 1){
             try{
                 int gameID = findGame(params);
+                perspective = WHITE;
                 server.connectToGame(authToken, gameID);
                 state = State.INGAME;
-                ChessBoard observe = new ChessBoard();
-                observe.resetBoard();
-
-
-                return new RenderBoard(observe).drawBoard(WHITE);
+                return "Observing";
             }catch(ArrayIndexOutOfBoundsException e){
                 throw new ResponseException("Game could not be found", 400);
             }
