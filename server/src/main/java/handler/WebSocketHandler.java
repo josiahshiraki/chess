@@ -74,7 +74,7 @@ public class WebSocketHandler {
             }else{
                 ChessGame game = gameData.game();
                 ChessGame.TeamColor turn = game.getTeamTurn();
-                ChessGame.TeamColor userColor = null;
+                ChessGame.TeamColor userColor;
                 if(Objects.equals(gameData.whiteUsername(), authData.username())){
                     userColor = ChessGame.TeamColor.WHITE;
                 }else if(Objects.equals(gameData.blackUsername(), authData.username())) {
@@ -90,11 +90,24 @@ public class WebSocketHandler {
                     try {
                         game.makeMove(move);
                         System.out.println("MOVE SUCCESS!");
+                        GameData newGameData = new GameData(gameData.gameID(),
+                                gameData.whiteUsername(), gameData.blackUsername(),
+                                gameData.gameName(),
+                                game
+                                );
+
+
                     }catch(InvalidMoveException e){
                         ErrorMessage error = new ErrorMessage("Error: Invalid move");
                         String json = new Gson().toJson(error);
                         ctx.send(json);
                     }
+
+                    ///    int gameID,
+                    ///     String whiteUsername,
+                    ///     String blackUsername,
+                    ///     String gameName,
+                    ///     ChessGame game
                 }else{
                     ErrorMessage error = new ErrorMessage("Error not your turn");
                     String json = new Gson().toJson(error);

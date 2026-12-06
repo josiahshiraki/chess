@@ -10,4 +10,5 @@ public interface GameDAO {
     int insertGame(String gameName) throws DataAccessException;
     GameData getGame(int gameId) throws DataAccessException;
     void joinGame(int gameId, String username, String color) throws DataAccessException;
+    void updateGame(GameData gameData) throws DataAccessException;
 }

@@ -157,4 +157,21 @@ public class SQLGameDAO implements GameDAO {
             throw new DataAccessException("unable to join requested game",e);
         }
     }
+
+    @Override
+    public void updateGame(GameData gameData) throws DataAccessException {
+        String sql = "UPDATE games SET game = ? WHERE gameID = ?";
+
+        try (var conn = DatabaseManager.getConnection();
+             var statement = conn.prepareStatement(sql)) {
+
+            statement.setString(1, new Gson().toJson(gameData.game()));
+            statement.setInt(2, gameData.gameID());
+
+            statement.executeUpdate();
+
+        } catch (SQLException e) {
+            throw new DataAccessException(e.getMessage());
+        }
+    }
 }
