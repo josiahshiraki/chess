@@ -2,6 +2,8 @@ package client;
 
 import chess.ChessBoard;
 import chess.ChessGame;
+import chess.ChessMove;
+import chess.ChessPosition;
 import exception.ResponseException;
 import model.*;
 import server.ServerFacade;
@@ -11,6 +13,7 @@ import websocket.messages.*;
 import websocket.commands.UserGameCommand;
 
 import java.util.Arrays;
+import java.util.List;
 
 import static chess.ChessGame.TeamColor.BLACK;
 import static chess.ChessGame.TeamColor.WHITE;
@@ -22,6 +25,7 @@ public class ChessClient implements ServerMessageObserver {
     private String authToken;
     private ChessGame game;
     ChessGame.TeamColor perspective;
+    int currentGameID;
 
     public ChessClient(String serverUrl){
         server = new ServerFacade(serverUrl, this);
@@ -66,6 +70,7 @@ public class ChessClient implements ServerMessageObserver {
                 case "join" -> join(params);
                 case "observe" -> observe(params);
                 case "logout" -> logout();
+                case "move" -> makeMove(params);
                 default -> printHelp();
             };
         }catch (ResponseException e){
@@ -114,6 +119,18 @@ public class ChessClient implements ServerMessageObserver {
         this.authToken = "";
         state = State.SIGNED_OUT;
         return "Logout successful バイバイ！";
+    }
+
+    private String makeMove(String [] params) throws ResponseException{
+        assertInGame();
+        if(params.length == 2){
+            ChessPosition start = parsePosition(params[0]);
+            ChessPosition end = parsePosition(params[1]);
+            server.makeMove(authToken, currentGameID, new ChessMove(start,end, null));
+            return "move submitted";
+        }else{
+            throw new ResponseException("expected two inputs <start> <end>", 400);
+        }
     }
 
     private String createGame (String [] params) throws ResponseException{
@@ -189,6 +206,7 @@ public class ChessClient implements ServerMessageObserver {
             }
             server.connectToGame(authToken, gameID);
             state = INGAME;
+            currentGameID = gameID;
             return "Successfully joined game!";
         }
         throw new ResponseException("Expected two inputs <ID> [WHITE|BLACK]", 400);
@@ -203,6 +221,7 @@ public class ChessClient implements ServerMessageObserver {
                 perspective = WHITE;
                 server.connectToGame(authToken, gameID);
                 state = State.INGAME;
+                currentGameID = gameID;
                 return "Observing";
             }catch(ArrayIndexOutOfBoundsException e){
                 throw new ResponseException("Game could not be found", 400);
@@ -211,7 +230,23 @@ public class ChessClient implements ServerMessageObserver {
         throw new ResponseException("Expected one input <ID>", 400);
     }
 
+    private ChessPosition parsePosition(String position) throws ResponseException{
+        List<Character> validCol = List.of('a','b','c','d','e','f','g','h');
+        List<Integer> validRow = List.of(1,2,3,4,5,6,7,8);
 
+        if (position.length() == 2){
+            char c = position.charAt(0);
+            int r = position.charAt(1) - '0';
+
+            if (!validCol.contains(c) || !validRow.contains(r)){
+                throw new ResponseException("Please enter valid position", 400);
+            }
+
+            return new ChessPosition(r, c - 'a' + 1);
+        }else{
+            throw new ResponseException("Please enter valid position", 400);
+        }
+    }
 
     private String printHelp() {
         if (state == SIGNED_OUT) {
@@ -221,6 +256,11 @@ public class ChessClient implements ServerMessageObserver {
                     quit - playing chess
                     help - display possible commands
                     """;
+        }else if(state == INGAME){
+            return """
+                    move <start> <end> - make a move
+                    """;
+
         } else {
             return """
                     create <NAME> - a game
@@ -256,9 +296,14 @@ public class ChessClient implements ServerMessageObserver {
             throw new ResponseException("You must be signed in", 400);
         }
     }
+    private void assertInGame() throws ResponseException{
+        if (state != INGAME){
+            throw new ResponseException("You must in game", 400);
+        }
+    }
     private void assertSignedOut() throws ResponseException{
         if (state == SIGNED_IN){
-            throw new ResponseException("You must be signed OUT", 400);
+            throw new ResponseException("You must be signed out", 400);
         }
     }
 }

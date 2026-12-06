@@ -1,5 +1,6 @@
 package server;
 
+import chess.ChessMove;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import exception.ResponseException;
@@ -9,6 +10,7 @@ import model.*;
 import org.glassfish.grizzly.http.server.Response;
 import websocket.ServerMessageObserver;
 import websocket.WebSocketCommunicator;
+import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 
 import java.io.IOException;
@@ -42,6 +44,15 @@ public class ServerFacade {
     public void connectToGame(String authToken, int gameID) throws ResponseException {
         connectWebSocket();
         UserGameCommand command = new UserGameCommand(UserGameCommand.CommandType.CONNECT, authToken, gameID);
+        try {
+            communicator.send(command);
+        }catch(IOException e){
+            throw new ResponseException(e.getMessage(),500);
+        }
+    }
+
+    public void makeMove(String authToken, int gameID, ChessMove move) throws ResponseException{
+        MakeMoveCommand command = new MakeMoveCommand(authToken, gameID, move);
         try {
             communicator.send(command);
         }catch(IOException e){

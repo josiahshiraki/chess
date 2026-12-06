@@ -12,6 +12,7 @@ import model.AuthData;
 import model.GameData;
 import websocket.Connection;
 import websocket.ConnectionManager;
+import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorMessage;
 import websocket.messages.LoadGameMessage;
@@ -46,6 +47,7 @@ public class WebSocketHandler {
                 connect(ctx, command);
                 break;
             case MAKE_MOVE:
+                makeMove(ctx, new Gson().fromJson(ctx.message(), MakeMoveCommand.class));
                 break;
             case LEAVE:
                 break;
@@ -53,6 +55,40 @@ public class WebSocketHandler {
                 break;
         }
 
+    }
+
+    private void makeMove(WsMessageContext ctx, MakeMoveCommand command){
+        try {
+            AuthData authData = authDao.getAuth(command.getAuthToken());
+            GameData gameData = gameDao.getGame(command.getGameID());
+            if (authData == null){
+                ErrorMessage error = new ErrorMessage("Error: Unauthorized");
+                String json = new Gson().toJson(error);
+                ctx.send(json);
+            }else if(gameData == null) {
+                ErrorMessage error = new ErrorMessage("Error: Game not Found");
+                String json = new Gson().toJson(error);
+                ctx.send(json);
+            }else{
+                ChessGame game = gameData.game();
+                ChessGame.TeamColor turn = game.getTeamTurn();
+                ChessGame.TeamColor userColor = null;
+                if(Objects.equals(gameData.whiteUsername(), authData.username())){
+                    userColor = ChessGame.TeamColor.WHITE;
+                }else if(Objects.equals(gameData.blackUsername(), authData.username())) {
+                    userColor = ChessGame.TeamColor.BLACK;
+                }else{
+                    ErrorMessage error = new ErrorMessage("Error: not white or black??");
+                    String json = new Gson().toJson(error);
+                    ctx.send(json);
+                }
+                System.out.println("Player authorized to move");
+            }
+        }catch(DataAccessException e){
+            ErrorMessage error = new ErrorMessage("Error: Database Failure");
+            String json = new Gson().toJson(error);
+            ctx.send(json);
+        }
     }
 
     private void connect(WsMessageContext ctx, UserGameCommand command){
