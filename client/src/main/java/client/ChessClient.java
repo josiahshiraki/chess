@@ -1,9 +1,6 @@
 package client;
 
-import chess.ChessBoard;
-import chess.ChessGame;
-import chess.ChessMove;
-import chess.ChessPosition;
+import chess.*;
 import exception.ResponseException;
 import model.*;
 import server.ServerFacade;
@@ -13,6 +10,7 @@ import websocket.messages.*;
 import websocket.commands.UserGameCommand;
 
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 
 import static chess.ChessGame.TeamColor.BLACK;
@@ -43,7 +41,6 @@ public class ChessClient implements ServerMessageObserver {
                 System.out.println(((ErrorMessage) message).getError());
                 break;
             case LOAD_GAME: //when load_game transmission received, render board
-                System.out.println("Game Received!");
                 this.game = ((LoadGameMessage) message).getGame();
                 RenderBoard board = new RenderBoard(this.game.getBoard());
                 System.out.println(board.drawBoard(perspective));
@@ -74,11 +71,39 @@ public class ChessClient implements ServerMessageObserver {
                 case "logout" -> logout();
                 case "leave" -> leave();
                 case "move" -> makeMove(params);
+                case "resign" -> resign();
+                case "redraw" -> redrawBoard();
+                case "legal" -> showLegalMoves(params);
                 default -> printHelp();
             };
         }catch (ResponseException e){
             return e.getMessage();
         }
+    }
+
+    private String showLegalMoves(String[] params) throws ResponseException{
+        if(params.length == 1){
+            try{
+                ChessPosition identify = parsePosition(params[0]);
+                ChessPiece piece = this.game.getBoard().getPiece(identify);
+                if(piece != null){
+                    Collection<ChessMove> valid = this.game.validMoves(identify);
+
+
+                }else{
+                    return "no piece on selected square";
+                }
+            }catch(ResponseException e){
+                //TODO check the error code to see if position str itself is bad
+                return "expected one input <position> example: e2";
+            }
+        }
+        return null;
+    }
+
+    private String redrawBoard() {
+        RenderBoard board = new RenderBoard(this.game.getBoard());
+        return board.drawBoard(perspective);
     }
 
     private String register(String [] params) throws ResponseException{
@@ -124,10 +149,18 @@ public class ChessClient implements ServerMessageObserver {
         return "Logout successful バイバイ！";
     }
 
+    private String resign() {
+        assertInGame();
+        server.resign(authToken, currentGameID);
+        return "you have resigned";
+    }
+
     private String leave() throws ResponseException{
         assertInGame();
         state = SIGNED_IN;
         server.leaveGame(authToken, currentGameID);
+        currentGameID = 0;
+        perspective = null;
         return "left game";
     }
 
@@ -271,6 +304,8 @@ public class ChessClient implements ServerMessageObserver {
             return """
                     move <start> <end> - make a move
                     leave - leave current game
+                    redraw - redraw the board
+                    legal - highlight legal moves for selected piece
                     """;
 
         } else {

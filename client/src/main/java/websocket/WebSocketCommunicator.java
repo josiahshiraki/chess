@@ -32,9 +32,7 @@ public class WebSocketCommunicator extends Endpoint{
     @Override
     public void onOpen(Session session, EndpointConfig config){
         //opens and displays message received from server
-        session.setMaxIdleTimeout(3600000);
-        System.out.println("Connected to WebSocket server!");
-
+        session.setMaxIdleTimeout(3600000);// extend idle window
 
         session.addMessageHandler(String.class, message -> {
                 ServerMessage response = new Gson().fromJson(message, ServerMessage.class);

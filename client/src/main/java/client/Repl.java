@@ -1,6 +1,7 @@
 package client;
 
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Scanner;
 
 import model.*;
@@ -23,6 +24,13 @@ public class Repl {
             printPrompt();
             String userIn = scanner.nextLine();
             try{
+                if(userIn.equalsIgnoreCase("resign")){
+                    System.out.println("are you sure? [Y|N]");
+                    String check = scanner.nextLine();
+                    if(!check.equalsIgnoreCase("y")){
+                        continue;
+                    }
+                }
                 result = chessClient.eval(userIn);
                 System.out.println(result);
             }catch (Throwable e){

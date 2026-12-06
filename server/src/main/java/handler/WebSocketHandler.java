@@ -58,6 +58,7 @@ public class WebSocketHandler {
                 leaveGame(ctx, new Gson().fromJson(ctx.message(), UserGameCommand.class));
                 break;
             case RESIGN:
+                resignGame(ctx, new Gson().fromJson(ctx.message(), UserGameCommand.class));
                 break;
         }
 
@@ -97,6 +98,13 @@ public class WebSocketHandler {
                     return;
                 }
 
+                if(game.isGameOver()) {
+                    ErrorMessage error = new ErrorMessage("Error: game is over");
+                    String json = new Gson().toJson(error);
+                    ctx.send(json);
+                    return;
+                }
+
                 //check if it's your turn to move
                 if(turn == userColor) {
                     ChessMove move = command.getMove();
@@ -116,7 +124,8 @@ public class WebSocketHandler {
 
                         //after move is done, get the opp color and username
                         turn = game.getTeamTurn();
-                        String oppUserName = (turn == ChessGame.TeamColor.BLACK) ? gameData.blackUsername() : gameData.whiteUsername();
+                        String oppUserName = (turn == ChessGame.TeamColor.BLACK) ?
+                                gameData.blackUsername() : gameData.whiteUsername();
 
                         //check game win conditions
                         NotificationMessage checkOrStale = null;
@@ -130,13 +139,12 @@ public class WebSocketHandler {
                             checkOrStale = new NotificationMessage(oppUserName + " IS IN CHECK! BETTER MOVE YOUR KINGS AHH!");
                         }
 
-
                         GameData newGameData = new GameData(gameData.gameID(),
                                 gameData.whiteUsername(), gameData.blackUsername(),
                                 gameData.gameName(),
                                 game
                         );
-                        //update sql db
+                        //update sql db both the move AND the gameOVER bool
                         gameDao.updateGame(newGameData);
 
                         //broadcast message
@@ -160,6 +168,57 @@ public class WebSocketHandler {
                 }
             }
         }catch(DataAccessException e){
+            ErrorMessage error = new ErrorMessage("Error: Database Failure");
+            String json = new Gson().toJson(error);
+            ctx.send(json);
+        }
+    }
+
+    private void resignGame(WsMessageContext ctx, UserGameCommand command) {
+        try {
+            AuthData authData = authDao.getAuth(command.getAuthToken());
+            GameData gameData = gameDao.getGame(command.getGameID());
+            if (authData == null) {
+                ErrorMessage error = new ErrorMessage("Error: Unauthorized");
+                String json = new Gson().toJson(error);
+                ctx.send(json);
+            } else if (gameData == null) {
+                ErrorMessage error = new ErrorMessage("Error: Game not Found");
+                String json = new Gson().toJson(error);
+                ctx.send(json);
+            }else{//SUCCESS
+
+                if(!Objects.equals(gameData.whiteUsername(), authData.username()) &&
+                !Objects.equals(gameData.blackUsername(), authData.username())){
+                    ErrorMessage error = new ErrorMessage("Error: you are an observer");
+                    String json = new Gson().toJson(error);
+                    ctx.send(json);
+                    return;
+                }
+
+
+                ChessGame game = gameData.game();
+                if(game.isGameOver()){
+                    ErrorMessage error = new ErrorMessage("Error: game is already over");
+                    String json = new Gson().toJson(error);
+                    ctx.send(json);
+
+                }else{
+
+                    game.setGameOver(true);
+
+                    GameData newGameData = new GameData(gameData.gameID(),
+                            gameData.whiteUsername(), gameData.blackUsername(),
+                            gameData.gameName(),
+                            game
+                    );
+                    //update sql db, updates gameOVER flag too!
+                    gameDao.updateGame(newGameData);
+                    NotificationMessage notice = new NotificationMessage(authData.username() + " has resigned, game over");
+                    connectionManager.broadcast(gameData.gameID(), notice, null);
+                }
+            }
+        }catch (DataAccessException e) {
             ErrorMessage error = new ErrorMessage("Error: Database Failure");
             String json = new Gson().toJson(error);
             ctx.send(json);

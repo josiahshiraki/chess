@@ -21,6 +21,7 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 
 import static websocket.commands.UserGameCommand.CommandType.LEAVE;
+import static websocket.commands.UserGameCommand.CommandType.RESIGN;
 
 public class ServerFacade {
     private final HttpClient client = HttpClient.newHttpClient();
@@ -59,6 +60,15 @@ public class ServerFacade {
             communicator.send(command);
         }catch(IOException e){
             throw new ResponseException(e.getMessage(),500);
+        }
+    }
+
+    public void resign(String authToken, int currentGameID) {
+        UserGameCommand command = new UserGameCommand(RESIGN, authToken, currentGameID);
+        try{
+            communicator.send(command);
+        }catch(IOException e){
+            throw new ResponseException(e.getMessage(), 500);
         }
     }
 
@@ -185,5 +195,6 @@ public class ServerFacade {
     private boolean isSuccessful(int status) {
         return status / 100 == 2;
     }
+
 
 }
