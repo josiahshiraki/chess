@@ -8,7 +8,10 @@ import dataaccess.GameDAO;
 import exception.ResponseException;
 import io.javalin.websocket.*;
 import com.google.gson.Gson;
+import model.AuthData;
 import model.GameData;
+import websocket.Connection;
+import websocket.ConnectionManager;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorMessage;
 import websocket.messages.LoadGameMessage;
@@ -18,6 +21,7 @@ import websocket.messages.ServerMessage;
 public class WebSocketHandler {
     private AuthDAO authDao;
     private GameDAO gameDao;
+    private ConnectionManager connectionManager;
 
     public WebSocketHandler(AuthDAO authDao, GameDAO gameDao){
         this.authDao = authDao;
@@ -49,7 +53,8 @@ public class WebSocketHandler {
 
     private void connect(WsMessageContext ctx, UserGameCommand command){
         try {
-            if (authDao.getAuth(command.getAuthToken()) == null){
+            AuthData authData = authDao.getAuth(command.getAuthToken());
+            if (authData == null){
                 ErrorMessage error = new ErrorMessage("Error: Unauthorized");
                 String json = new Gson().toJson(error);
                 ctx.send(json);
@@ -61,6 +66,7 @@ public class WebSocketHandler {
                 System.out.println("successfully connected!");
                 ChessGame game = gameDao.getGame(command.getGameID()).game();
                 String json = new Gson().toJson(new LoadGameMessage(game));
+                connectionManager.add(command.getGameID(), authData.username(),ctx.session);
                 ctx.send(json);
             }
         }catch(DataAccessException e){
