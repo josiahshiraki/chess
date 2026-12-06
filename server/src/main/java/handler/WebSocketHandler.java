@@ -18,6 +18,8 @@ import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
+import java.util.Objects;
+
 public class WebSocketHandler {
     private AuthDAO authDao;
     private GameDAO gameDao;
@@ -26,6 +28,7 @@ public class WebSocketHandler {
     public WebSocketHandler(AuthDAO authDao, GameDAO gameDao){
         this.authDao = authDao;
         this.gameDao = gameDao;
+        this.connectionManager = new ConnectionManager();
     }
     public void onConnect(WsConnectContext ctx){
         // sends message when web socket Conn success
@@ -35,6 +38,7 @@ public class WebSocketHandler {
     public void onMessage(WsMessageContext ctx){
         // opens and displays message from client
 
+        System.out.println("WebSocket message received!");
         //convert back to JSON "Deserialization"
         UserGameCommand command = new Gson().fromJson(ctx.message(), UserGameCommand.class);
         switch(command.getCommandType()){
@@ -54,20 +58,31 @@ public class WebSocketHandler {
     private void connect(WsMessageContext ctx, UserGameCommand command){
         try {
             AuthData authData = authDao.getAuth(command.getAuthToken());
+            GameData gameData = gameDao.getGame(command.getGameID());
             if (authData == null){
                 ErrorMessage error = new ErrorMessage("Error: Unauthorized");
                 String json = new Gson().toJson(error);
                 ctx.send(json);
-            }else if(gameDao.getGame(command.getGameID()) == null){
+            }else if(gameData == null){
                 ErrorMessage error = new ErrorMessage("Error: Game not Found");
                 String json = new Gson().toJson(error);
                 ctx.send(json);
             }else{
                 System.out.println("successfully connected!");
-                ChessGame game = gameDao.getGame(command.getGameID()).game();
+                ChessGame game = gameData.game();
                 String json = new Gson().toJson(new LoadGameMessage(game));
                 connectionManager.add(command.getGameID(), authData.username(),ctx.session);
                 ctx.send(json);
+                String role;
+                if(Objects.equals(gameData.whiteUsername(), authData.username())){
+                    role = "white.";
+                }else if(Objects.equals(gameData.blackUsername(), authData.username())) {
+                    role = "black.";
+                }else{
+                    role = "an observer.";
+                }
+                NotificationMessage notice = new NotificationMessage(authData.username() + " joins game " + command.getGameID() + " as " + role);
+                connectionManager.broadcast(command.getGameID(), notice, ctx.session);
             }
         }catch(DataAccessException e){
             ErrorMessage error = new ErrorMessage("Error: Database Failure");

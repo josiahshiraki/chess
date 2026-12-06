@@ -14,6 +14,9 @@ public class ConnectionManager {
     public void add(int gameID, String username, Session session){
         connections.computeIfAbsent(gameID, key -> new ConcurrentHashMap<>());
         connections.get(gameID).put(session, new Connection(username, session));
+        System.out.println("Game ID: " + gameID);
+        System.out.println("Username: " + username);
+        System.out.println("Connections: " + connections.get(gameID).size());
     }
 
     public void remove(int gameID, Session session){

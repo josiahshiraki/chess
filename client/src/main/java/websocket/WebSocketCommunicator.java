@@ -36,6 +36,7 @@ public class WebSocketCommunicator extends Endpoint{
 
 
         session.addMessageHandler(String.class, message -> {
+            System.out.println("RAW MESSAGE RECEIVED: " + message);
                 ServerMessage response = new Gson().fromJson(message, ServerMessage.class);
                 switch(response.getServerMessageType()){
                     case ServerMessage.ServerMessageType.NOTIFICATION -> response = new Gson().fromJson(message, NotificationMessage.class);
