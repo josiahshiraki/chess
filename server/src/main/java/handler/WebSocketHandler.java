@@ -1,6 +1,8 @@
 package handler;
 
 import chess.ChessGame;
+import chess.ChessMove;
+import chess.InvalidMoveException;
 import com.mysql.cj.x.protobuf.Mysqlx;
 import dataaccess.AuthDAO;
 import dataaccess.DataAccessException;
@@ -78,11 +80,27 @@ public class WebSocketHandler {
                 }else if(Objects.equals(gameData.blackUsername(), authData.username())) {
                     userColor = ChessGame.TeamColor.BLACK;
                 }else{
-                    ErrorMessage error = new ErrorMessage("Error: not white or black??");
+                    ErrorMessage error = new ErrorMessage("Error: you are an observer");
                     String json = new Gson().toJson(error);
                     ctx.send(json);
+                    return;
                 }
-                System.out.println("Player authorized to move");
+                if(turn == userColor) {
+                    ChessMove move = command.getMove();
+                    try {
+                        game.makeMove(move);
+                        System.out.println("MOVE SUCCESS!");
+                    }catch(InvalidMoveException e){
+                        ErrorMessage error = new ErrorMessage("Error: Invalid move");
+                        String json = new Gson().toJson(error);
+                        ctx.send(json);
+                    }
+                }else{
+                    ErrorMessage error = new ErrorMessage("Error not your turn");
+                    String json = new Gson().toJson(error);
+                    ctx.send(json);
+                    return;
+                }
             }
         }catch(DataAccessException e){
             ErrorMessage error = new ErrorMessage("Error: Database Failure");
