@@ -66,125 +66,126 @@ public class WebSocketHandler {
     }
 
     private void makeMove(WsMessageContext ctx, MakeMoveCommand command){
-        try {
-            AuthData authData = authDao.getAuth(command.getAuthToken());
-            GameData gameData = gameDao.getGame(command.getGameID());
+try {
+    AuthData authData = authDao.getAuth(command.getAuthToken());
+    GameData gameData = gameDao.getGame(command.getGameID());
 
-            //checking creds authToken and gameData
-            if (authData == null){
-                ErrorMessage error = new ErrorMessage("Error: Unauthorized");
-                String json = new Gson().toJson(error);
-                ctx.send(json);
-            }else if(gameData == null) {
-                ErrorMessage error = new ErrorMessage("Error: Game not Found");
-                String json = new Gson().toJson(error);
-                ctx.send(json);
+    //checking creds authToken and gameData
+    if (authData == null){
+        ErrorMessage error = new ErrorMessage("Error: Unauthorized");
+        String json = new Gson().toJson(error);
+        ctx.send(json);
+    }else if(gameData == null) {
+        ErrorMessage error = new ErrorMessage("Error: Game not Found");
+        String json = new Gson().toJson(error);
+        ctx.send(json);
 
 
-            }else{
+    }else{
 
-                ChessGame game = gameData.game();
-                ChessGame.TeamColor turn = game.getTeamTurn();
-                ChessGame.TeamColor userColor;
+        ChessGame game = gameData.game();
+        ChessGame.TeamColor turn = game.getTeamTurn();
+        ChessGame.TeamColor userColor;
 
-                //check the userColor
-                if(Objects.equals(gameData.whiteUsername(), authData.username())){
-                    userColor = ChessGame.TeamColor.WHITE;
-                }else if(Objects.equals(gameData.blackUsername(), authData.username())) {
-                    userColor = ChessGame.TeamColor.BLACK;
+        //check the userColor
+        if(Objects.equals(gameData.whiteUsername(), authData.username())){
+            userColor = ChessGame.TeamColor.WHITE;
+        }else if(Objects.equals(gameData.blackUsername(), authData.username())) {
+            userColor = ChessGame.TeamColor.BLACK;
+        }else{
+            ErrorMessage error = new ErrorMessage("Error: you are an observer");
+            String json = new Gson().toJson(error);
+            ctx.send(json);
+            return;
+        }
+
+        if(game.isGameOver()) {
+            ErrorMessage error = new ErrorMessage("Error: game is over");
+            String json = new Gson().toJson(error);
+            ctx.send(json);
+            return;
+        }
+
+        //check if it's your turn to move
+        if(turn == userColor) {
+            ChessMove move = command.getMove();
+            try {
+                int r = move.getEndPosition().getRow();
+                int c = move.getEndPosition().getColumn();
+                //convert back to chess notation
+                Map<Integer, String> map = Map.of(
+                        1,"a" ,
+                        2,"b" ,
+                        3,"c" ,
+                        4,"d" ,
+                        5,"e",
+                        6,"f",
+                        7,"g");
+                String col = map.get(c);
+                String chessNot = col+r;
+                NotificationMessage notice = new NotificationMessage(authData.username() + " moved to " +chessNot);
+
+                //check if the game is over
+                if(!game.isGameOver()) {
+                    game.makeMove(move);
                 }else{
-                    ErrorMessage error = new ErrorMessage("Error: you are an observer");
-                    String json = new Gson().toJson(error);
-                    ctx.send(json);
-                    return;
-                }
-
-                if(game.isGameOver()) {
                     ErrorMessage error = new ErrorMessage("Error: game is over");
                     String json = new Gson().toJson(error);
                     ctx.send(json);
                     return;
                 }
 
-                //check if it's your turn to move
-                if(turn == userColor) {
-                    ChessMove move = command.getMove();
-                    try {
-                        int r = move.getEndPosition().getRow();
-                        int c = move.getEndPosition().getColumn();
-                        //convert back to chess notation
-                        Map<Integer, String> map = Map.of(
-                                1,"a" ,
-                                2,"b" ,
-                                3,"c" ,
-                                4,"d" ,
-                                5,"e",
-                                6,"f",
-                                7,"g");
-                        String col = map.get(c);
-                        String chessNot = col+r;
-                        NotificationMessage notice = new NotificationMessage(authData.username() + " moved to " +chessNot);
+                //after move is done, get the opp color and username
+                turn = game.getTeamTurn();
+                String oppUserName = (turn == ChessGame.TeamColor.BLACK) ?
+                        gameData.blackUsername() : gameData.whiteUsername();
 
-                        //check if the game is over
-                        if(!game.isGameOver()) {
-                            game.makeMove(move);
-                        }else{
-                            ErrorMessage error = new ErrorMessage("Error: game is over");
-                            String json = new Gson().toJson(error);
-                            ctx.send(json);
-                            return;
-                        }
-
-                        //after move is done, get the opp color and username
-                        turn = game.getTeamTurn();
-                        String oppUserName = (turn == ChessGame.TeamColor.BLACK) ?
-                                gameData.blackUsername() : gameData.whiteUsername();
-
-                        //check game win conditions
-                        NotificationMessage checkOrStale = null;
-                        if(game.isInCheckmate(turn)){
-                            checkOrStale = new NotificationMessage(authData.username() +" HAS CHECKMATED " + oppUserName);
-                            game.setGameOver(true);
-                        }else if(game.isInStalemate(turn)){
-                            checkOrStale = new NotificationMessage("STALEMATE: YALL BOTH SUCK xD");
-                            game.setGameOver(true);
-                        }else if(game.isInCheck(turn)) {
-                            checkOrStale = new NotificationMessage(oppUserName + " IS IN CHECK! BETTER MOVE YOUR KINGS AHH!");
-                        }
-
-                        GameData newGameData = new GameData(gameData.gameID(),
-                                gameData.whiteUsername(), gameData.blackUsername(),
-                                gameData.gameName(),
-                                game
-                        );
-                        //update sql db both the move AND the gameOVER bool
-                        gameDao.updateGame(newGameData);
-
-                        //broadcast message
-                        connectionManager.broadcast(command.getGameID(), notice, ctx.session);
-                        LoadGameMessage loadGameMessage = new LoadGameMessage(game);
-                        connectionManager.broadcast(gameData.gameID(),loadGameMessage,null);
-                        if(checkOrStale != null){
-                            connectionManager.broadcast(command.getGameID(), checkOrStale, null);
-                        }
-                    }catch(InvalidMoveException e){
-                        ErrorMessage error = new ErrorMessage("Error: Invalid move");
-                        String json = new Gson().toJson(error);
-                        ctx.send(json);
-                        return;
-                    }
-                }else{
-                    ErrorMessage error = new ErrorMessage("Error not your turn");
-                    String json = new Gson().toJson(error);
-                    ctx.send(json);
-                    return;
+                //check game win conditions
+                NotificationMessage checkOrStale = null;
+                if(game.isInCheckmate(turn)){
+                    checkOrStale = new NotificationMessage(authData.username() +" HAS CHECKMATED " + oppUserName);
+                    game.setGameOver(true);
+                }else if(game.isInStalemate(turn)){
+                    checkOrStale = new NotificationMessage("STALEMATE: YALL BOTH SUCK xD");
+                    game.setGameOver(true);
+                }else if(game.isInCheck(turn)) {
+                    checkOrStale = new NotificationMessage(oppUserName +
+                            " IS IN CHECK! BETTER MOVE YOUR KINGS AHH!");
                 }
+
+                GameData newGameData = new GameData(gameData.gameID(),
+                        gameData.whiteUsername(), gameData.blackUsername(),
+                        gameData.gameName(),
+                        game
+                );
+                //update sql db both the move AND the gameOVER bool
+                gameDao.updateGame(newGameData);
+
+                //broadcast message
+                connectionManager.broadcast(command.getGameID(), notice, ctx.session);
+                LoadGameMessage loadGameMessage = new LoadGameMessage(game);
+                connectionManager.broadcast(gameData.gameID(),loadGameMessage,null);
+                if(checkOrStale != null){
+                    connectionManager.broadcast(command.getGameID(), checkOrStale, null);
+                }
+            }catch(InvalidMoveException e){
+                ErrorMessage error = new ErrorMessage("Error: Invalid move");
+                String json = new Gson().toJson(error);
+                ctx.send(json);
+                return;
             }
-        }catch(DataAccessException e){
-            ErrorMessage error = new ErrorMessage("Error: Database Failure");
+        }else{
+            ErrorMessage error = new ErrorMessage("Error not your turn");
             String json = new Gson().toJson(error);
             ctx.send(json);
+            return;
         }
+    }
+}catch(DataAccessException e){
+    ErrorMessage error = new ErrorMessage("Error: Database Failure");
+    String json = new Gson().toJson(error);
+    ctx.send(json);
+}
     }
 
     private void resignGame(WsMessageContext ctx, UserGameCommand command) {
