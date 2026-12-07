@@ -22,6 +22,7 @@ import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
 import java.time.Duration;
+import java.util.Map;
 import java.util.Objects;
 
 public class WebSocketHandler {
@@ -109,8 +110,20 @@ public class WebSocketHandler {
                 if(turn == userColor) {
                     ChessMove move = command.getMove();
                     try {
+                        int r = move.getEndPosition().getRow();
+                        int c = move.getEndPosition().getColumn();
                         //convert back to chess notation
-                        NotificationMessage notice = new NotificationMessage(authData.username() +" moved somewhere ");
+                        Map<Integer, String> map = Map.of(
+                                1,"a" ,
+                                2,"b" ,
+                                3,"c" ,
+                                4,"d" ,
+                                5,"e",
+                                6,"f",
+                                7,"g");
+                        String col = map.get(c);
+                        String chessNot = col+r;
+                        NotificationMessage notice = new NotificationMessage(authData.username() + " moved to " +chessNot);
 
                         //check if the game is over
                         if(!game.isGameOver()) {

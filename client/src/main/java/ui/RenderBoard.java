@@ -1,12 +1,15 @@
 package ui;
 
-import chess.ChessBoard;
-import chess.ChessGame;
-import chess.ChessPiece;
-import chess.ChessPosition;
+
+import chess.*;
+
+
+import java.util.Collection;
+
 
 import static chess.ChessGame.TeamColor.*;
 import static ui.EscapeSequences.*;
+
 
 public class RenderBoard {
     private ChessBoard board;
@@ -14,7 +17,9 @@ public class RenderBoard {
         this.board = board;
     }
 
-    public String drawBoard(ChessGame.TeamColor perspective){
+
+    public String drawBoard(ChessGame.TeamColor perspective, Collection <ChessMove> valid){
+
 
         String [] fileW = {"a","b","c","d","e","f","g","h"};
         String [] fileB = {"h","g","f","e","d","c","b","a"};
@@ -33,27 +38,42 @@ public class RenderBoard {
         }
         boolean isWhite = perspective == WHITE;
 
+
         int rowStart = isWhite ? 8 : 1;
         int rowStep = isWhite ? -1 : 1;
 
+
         int colStart = isWhite ? 1 : 8;
         int colStep = isWhite ? 1 : -1;
+
 
         boardString += "\n";
         for(int i=rowStart; i>=1 && i<=8;i+=rowStep){
             boardString += i +"\u2003";
             for(int j=colStart; j<=8 && j>=1; j+=colStep){
 
+
+                boolean changeColor = false;
                 ChessPiece.PieceType pType = null;
                 ChessGame.TeamColor pCol = null;
-                if(board.getPiece(new ChessPosition(i, j)) != null){
+                ChessPosition pos = new ChessPosition(i, j);
+                if(board.getPiece(pos) != null){
                     pType = board.getPiece(new ChessPosition(i, j)).getPieceType();
                     pCol = board.getPiece(new ChessPosition(i, j)).getTeamColor();
                 }
+                if(valid != null) {
+                    for (ChessMove move : valid) {
+                        ChessPosition position = move.getEndPosition();
+                        if (position.equals(pos)) {
+                            changeColor = true;
+                            break;
+                        }
+                    }
+                }
                 if(color){
-                    boardString += printSquare(pCol, WHITE, pType);
+                    boardString += printSquare(pCol, WHITE, pType, changeColor);
                 }else{
-                    boardString += printSquare(pCol, BLACK, pType);
+                    boardString += printSquare(pCol, BLACK, pType, changeColor);
                 }
                 color = !color;
             }
@@ -75,14 +95,25 @@ public class RenderBoard {
 
 
 
-    private String printSquare(ChessGame.TeamColor pieceCol, ChessGame.TeamColor squareCol,ChessPiece.PieceType pieceT){
+
+
+
+    private String printSquare(ChessGame.TeamColor pieceCol, ChessGame.TeamColor squareCol,ChessPiece.PieceType pieceT,boolean changeColor){
         String piece = getPiece(pieceCol, pieceT);
-        if(squareCol == WHITE) {
+        if(changeColor){
+            if(squareCol == WHITE){
+                return SET_BG_COLOR_MAGENTA + piece;
+            }
+            return SET_BG_COLOR_RED + piece;
+        }
+        if(squareCol == WHITE){
             return SET_BG_COLOR_LIGHT_GREY + piece;
         }
         return SET_BG_COLOR_DARK_GREY + piece;
 
+
     }
+
 
     private String getPiece(ChessGame.TeamColor col, ChessPiece.PieceType pieceT){
         String piece;
@@ -100,5 +131,8 @@ public class RenderBoard {
         return piece;
     }
 
+
 }
+
+
 

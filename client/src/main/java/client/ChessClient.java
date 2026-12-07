@@ -43,7 +43,7 @@ public class ChessClient implements ServerMessageObserver {
             case LOAD_GAME: //when load_game transmission received, render board
                 this.game = ((LoadGameMessage) message).getGame();
                 RenderBoard board = new RenderBoard(this.game.getBoard());
-                System.out.println(board.drawBoard(perspective));
+                System.out.println("\n"+board.drawBoard(perspective,null) + "\n" +"["+this.getState()+"] " + ">>> ");
         }
     }
 
@@ -88,7 +88,9 @@ public class ChessClient implements ServerMessageObserver {
                 ChessPiece piece = this.game.getBoard().getPiece(identify);
                 if(piece != null){
                     Collection<ChessMove> valid = this.game.validMoves(identify);
-
+                    valid.add(new ChessMove(identify,identify, null));
+                    RenderBoard board = new RenderBoard(this.game.getBoard());
+                    return board.drawBoard(perspective,valid);
 
                 }else{
                     return "no piece on selected square";
@@ -103,7 +105,7 @@ public class ChessClient implements ServerMessageObserver {
 
     private String redrawBoard() {
         RenderBoard board = new RenderBoard(this.game.getBoard());
-        return board.drawBoard(perspective);
+        return board.drawBoard(perspective,null);
     }
 
     private String register(String [] params) throws ResponseException{
@@ -264,7 +266,7 @@ public class ChessClient implements ServerMessageObserver {
                 int gameID = findGame(params);
                 perspective = WHITE;
                 server.connectToGame(authToken, gameID);
-                state = State.INGAME;
+                state = State.OBSERVER;
                 currentGameID = gameID;
                 return "Observing";
             }catch(ArrayIndexOutOfBoundsException e){
@@ -308,6 +310,13 @@ public class ChessClient implements ServerMessageObserver {
                     legal - highlight legal moves for selected piece
                     """;
 
+        }else if(state == OBSERVER){
+            return """
+                    move <start> <end> - make a move
+                    leave - leave current game
+                    legal - highlight legal moves for selected piece
+                    """;
+
         } else {
             return """
                     create <NAME> - a game
@@ -343,8 +352,9 @@ public class ChessClient implements ServerMessageObserver {
             throw new ResponseException("You must be signed in", 400);
         }
     }
+
     private void assertInGame() throws ResponseException{
-        if (state != INGAME){
+        if (state != INGAME && state != OBSERVER){
             throw new ResponseException("You must in game", 400);
         }
     }
