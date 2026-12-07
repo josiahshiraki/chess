@@ -25,6 +25,7 @@ public class ChessClient implements ServerMessageObserver {
     ChessGame.TeamColor perspective;
     int currentGameID;
 
+
     public ChessClient(String serverUrl){
         server = new ServerFacade(serverUrl, this);
     }
@@ -43,7 +44,8 @@ public class ChessClient implements ServerMessageObserver {
             case LOAD_GAME: //when load_game transmission received, render board
                 this.game = ((LoadGameMessage) message).getGame();
                 RenderBoard board = new RenderBoard(this.game.getBoard());
-                System.out.println(board.drawBoard(perspective));
+                System.out.println("\n"+board.drawBoard(perspective));
+                System.out.print("["+this.state+"] " + ">>> ");
         }
     }
 
@@ -88,8 +90,7 @@ public class ChessClient implements ServerMessageObserver {
                 ChessPiece piece = this.game.getBoard().getPiece(identify);
                 if(piece != null){
                     Collection<ChessMove> valid = this.game.validMoves(identify);
-
-
+                    
                 }else{
                     return "no piece on selected square";
                 }
@@ -103,7 +104,7 @@ public class ChessClient implements ServerMessageObserver {
 
     private String redrawBoard() {
         RenderBoard board = new RenderBoard(this.game.getBoard());
-        return board.drawBoard(perspective);
+        return board.drawBoard(perspective) + "\n" + "["+this.state+"] " + ">>> ";
     }
 
     private String register(String [] params) throws ResponseException{
@@ -152,7 +153,7 @@ public class ChessClient implements ServerMessageObserver {
     private String resign() {
         assertInGame();
         server.resign(authToken, currentGameID);
-        return "you have resigned";
+        return "you have resigned"+"\n"+"[" + this.getState() + "] " + ">>> ";
     }
 
     private String leave() throws ResponseException{
@@ -306,7 +307,8 @@ public class ChessClient implements ServerMessageObserver {
                     leave - leave current game
                     redraw - redraw the board
                     legal - highlight legal moves for selected piece
-                    """;
+                    """
+                    +"\n"+"[" + this.getState() + "] " + ">>> ";
 
         } else {
             return """
